@@ -8,8 +8,7 @@ Use a specific tag, such as `0.16.0`, if you want to use a specific version.
 
 Whatever version is used will be output as `outputs.installed-version`.
 
-The action installs `postgres-language-server` and also provides
-`postgrestools` as a compatibility alias.
+The action installs the `postgres-language-server` binary.
 
 ## Example Usage
 
@@ -22,5 +21,5 @@ jobs:
       - uses: supabase-community/postgres-language-server-cli-action@main
         with:
           version: 0.16.0
-      - run: postgres-language-server check --skip-db test.sql
+      - run: postgres-language-server check --disable-db test.sql
 ```

@@ -9,8 +9,9 @@ import { existsSync } from 'fs'
 
 const doExec = promisify(exec)
 
-const currentBinaryName = 'postgres-language-server'
-const legacyBinaryName = 'postgrestools'
+const binaryName = 'postgres-language-server'
+// Releases before the rename only have assets under this name.
+const legacyAssetName = 'postgrestools'
 
 const platformMappings = {
   darwin: 'darwin',
@@ -78,19 +79,15 @@ function getDownloadUrl(version: string, binary: string): string {
 }
 
 async function determineInstalledVersion(): Promise<string> {
-  const binaries = [currentBinaryName, legacyBinaryName]
+  try {
+    const { stdout } = await doExec(`${binaryName} --version`)
+    const version = stdout.trim()
 
-  for (const binary of binaries) {
-    try {
-      const { stdout } = await doExec(`${binary} --version`)
-      const version = stdout.trim()
-
-      if (version) {
-        return version
-      }
-    } catch {
-      continue
+    if (version) {
+      return version
     }
+  } catch {
+    // reported below
   }
 
   throw new Error(
@@ -102,9 +99,9 @@ async function main() {
   try {
     const version = core.getInput('version', { required: true })
 
-    let url = getDownloadUrl(version, currentBinaryName)
+    let url = getDownloadUrl(version, binaryName)
     if (!(await urlExists(url))) {
-      url = getDownloadUrl(version, legacyBinaryName)
+      url = getDownloadUrl(version, legacyAssetName)
     }
 
     const tool = await toolCache.downloadTool(url)
@@ -117,13 +114,9 @@ async function main() {
       await mkdir(binDir, { recursive: true })
     }
 
-    const binarySymlinkPath = path.join(binDir, currentBinaryName)
+    const binarySymlinkPath = path.join(binDir, binaryName)
     await rm(binarySymlinkPath, { force: true })
     await symlink(tool, binarySymlinkPath)
-
-    const legacySymlinkPath = path.join(binDir, legacyBinaryName)
-    await rm(legacySymlinkPath, { force: true })
-    await symlink(tool, legacySymlinkPath)
 
     core.info(`Adding to path: ${binDir}`)
     core.addPath(binDir)
