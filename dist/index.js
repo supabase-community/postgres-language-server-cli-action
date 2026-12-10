@@ -28256,8 +28256,9 @@ const node_path_1 = __importDefault(__nccwpck_require__(6760));
 const promises_1 = __nccwpck_require__(1943);
 const fs_1 = __nccwpck_require__(9896);
 const doExec = (0, node_util_1.promisify)(node_child_process_1.exec);
-const currentBinaryName = 'postgres-language-server';
-const legacyBinaryName = 'postgrestools';
+const binaryName = 'postgres-language-server';
+// Releases before the rename only have assets under this name.
+const legacyAssetName = 'postgrestools';
 const platformMappings = {
     darwin: 'darwin',
     linux: 'unknown-linux-gnu',
@@ -28312,18 +28313,15 @@ function getDownloadUrl(version, binary) {
 }
 function determineInstalledVersion() {
     return __awaiter(this, void 0, void 0, function* () {
-        const binaries = [currentBinaryName, legacyBinaryName];
-        for (const binary of binaries) {
-            try {
-                const { stdout } = yield doExec(`${binary} --version`);
-                const version = stdout.trim();
-                if (version) {
-                    return version;
-                }
+        try {
+            const { stdout } = yield doExec(`${binaryName} --version`);
+            const version = stdout.trim();
+            if (version) {
+                return version;
             }
-            catch (_a) {
-                continue;
-            }
+        }
+        catch (_a) {
+            // reported below
         }
         throw new Error('Could not determine installed Postgres Language Server version');
     });
@@ -28332,9 +28330,9 @@ function main() {
     return __awaiter(this, void 0, void 0, function* () {
         try {
             const version = core.getInput('version', { required: true });
-            let url = getDownloadUrl(version, currentBinaryName);
+            let url = getDownloadUrl(version, binaryName);
             if (!(yield urlExists(url))) {
-                url = getDownloadUrl(version, legacyBinaryName);
+                url = getDownloadUrl(version, legacyAssetName);
             }
             const tool = yield toolCache.downloadTool(url);
             yield (0, promises_1.chmod)(tool, '755');
@@ -28343,12 +28341,9 @@ function main() {
                 core.info(`Binary dir not found. Creating one at ${binDir}`);
                 yield (0, promises_1.mkdir)(binDir, { recursive: true });
             }
-            const binarySymlinkPath = node_path_1.default.join(binDir, currentBinaryName);
+            const binarySymlinkPath = node_path_1.default.join(binDir, binaryName);
             yield (0, promises_1.rm)(binarySymlinkPath, { force: true });
             yield (0, promises_1.symlink)(tool, binarySymlinkPath);
-            const legacySymlinkPath = node_path_1.default.join(binDir, legacyBinaryName);
-            yield (0, promises_1.rm)(legacySymlinkPath, { force: true });
-            yield (0, promises_1.symlink)(tool, legacySymlinkPath);
             core.info(`Adding to path: ${binDir}`);
             core.addPath(binDir);
             const installedVersion = yield determineInstalledVersion();
